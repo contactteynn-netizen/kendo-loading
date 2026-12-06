@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kendo - Chargement</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #090a1e; font-family: "Poppins", "Segoe UI", Arial, sans-serif; color: #fff; }
+
+  #bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(47,107,255,.45), rgba(122,44,255,.12) 45%, transparent 70%),
+      linear-gradient(135deg, #090a1e 0%, #16102f 55%, #2a0f33 100%); }
+  #vignette { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(circle, transparent 55%, rgba(0,0,0,.65) 100%); pointer-events: none; }
+
+  .shuriken { position: fixed; opacity: .07; }
+  #sh1 { width: 720px; right: -60px; top: -20px; animation: spin 24s linear infinite; }
+  #sh2 { width: 520px; left: -60px; bottom: -80px; animation: spin 32s linear infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .petal { position: fixed; top: -30px; background: #ff8fb8; border-radius: 80% 0 80% 0; pointer-events: none;
+    animation: fall linear infinite; }
+  @keyframes fall {
+    0%   { transform: translate3d(0,-40px,0) rotate(0deg); opacity: 0; }
+    10%  { opacity: .9; }
+    35%  { transform: translate3d(calc(var(--drift) * -0.4), 38vh, 0) rotate(260deg); }
+    65%  { transform: translate3d(calc(var(--drift) * 0.7), 72vh, 0) rotate(520deg); }
+    100% { transform: translate3d(var(--drift), 110vh, 0) rotate(900deg); opacity: .15; }
+  }
+
+  #center { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6vh; }
+  #logoWrap { position: relative; width: 360px; height: 360px; margin-bottom: 18px; }
+  #logoWrap { animation: float 5s ease-in-out infinite; }
+  #logoWrap::before { content: ""; position: absolute; top: -34px; left: -34px; right: -34px; bottom: -34px; border-radius: 50%; border: 3px solid rgba(47,212,255,.18); border-top-color: #2fd4ff; border-bottom-color: #2fd4ff; box-shadow: 0 0 18px rgba(47,212,255,.35); animation: spin 5s linear infinite; }
+  #logoWrap::after  { content: ""; position: absolute; top: -56px; left: -56px; right: -56px; bottom: -56px; border-radius: 50%; border: 2px dashed rgba(255,93,158,.6); animation: spin 14s linear infinite reverse; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  #logo { width: 100%; height: 100%; border-radius: 82px; box-shadow: 0 0 60px rgba(47,107,255,.65); }
+
+  h1 { font-size: 84px; letter-spacing: 22px; padding-left: 22px; text-shadow: 0 0 28px rgba(120,160,255,.9); }
+  #sub { font-size: 22px; letter-spacing: 11px; color: #9fb8ff; margin-top: 4px; }
+
+  #tipBox { margin-top: 44px; width: 860px; min-height: 92px; text-align: center; padding: 16px 28px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(47,212,255,.35); border-radius: 12px;
+    position: relative; backdrop-filter: blur(4px); }
+  #tipBox::before, #tipBox::after { content: ""; position: absolute; width: 18px; height: 18px; border: 3px solid #2fd4ff; }
+  #tipBox::before { top: -3px; left: -3px; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+  #tipBox::after  { bottom: -3px; right: -3px; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+  #tipLabel { font-size: 14px; letter-spacing: 6px; color: #ff5d9e; font-weight: 700; margin-bottom: 6px; }
+  #tipText { font-size: 22px; line-height: 1.4; color: #e8ecff; transition: opacity .6s ease; }
+  #tipText.hide { opacity: 0; }
+
+  #barWrap { margin-top: 34px; width: 800px; }
+  #bar { height: 16px; border-radius: 8px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #fill { height: 100%; width: 0%; border-radius: 8px; background: linear-gradient(90deg, #2fd4ff, #ff5d9e); box-shadow: 0 0 16px rgba(47,212,255,.8); transition: width .4s ease; }
+  #statusRow { display: flex; justify-content: space-between; margin-top: 12px; font-size: 16px; letter-spacing: 3px; color: #cfd8ff; }
+
+  #footer { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 14px; letter-spacing: 3px; color: rgba(159,184,255,.6); }
+
+  #player { position: fixed; right: 28px; bottom: 26px; width: 400px; padding: 14px 16px 10px; z-index: 10;
+    background: rgba(12,10,36,.72); border: 1px solid rgba(47,212,255,.4); border-radius: 14px; backdrop-filter: blur(6px);
+    box-shadow: 0 0 24px rgba(0,0,0,.45); }
+  #pTop { display: flex; align-items: center; gap: 12px; }
+  #eq { display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+  #eq i { display: block; width: 4px; height: 6px; background: #2fd4ff; border-radius: 2px; }
+  #player.playing #eq i { animation: eq 0.9s ease-in-out infinite; }
+  #player.playing #eq i:nth-child(2) { animation-delay: -.3s; background: #8aa4ff; }
+  #player.playing #eq i:nth-child(3) { animation-delay: -.6s; background: #ff5d9e; }
+  #player.playing #eq i:nth-child(4) { animation-delay: -.15s; background: #8aa4ff; }
+  @keyframes eq { 0%,100% { height: 5px; } 50% { height: 22px; } }
+  #trackInfo { flex: 1; min-width: 0; }
+  #trackLabel { font-size: 11px; letter-spacing: 4px; color: #ff5d9e; font-weight: 700; }
+  #trackName { font-size: 16px; color: #fff; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #time { font-size: 13px; color: #9fb8ff; letter-spacing: 1px; }
+  #seek { height: 8px; margin: 12px 0 12px; border-radius: 4px; background: rgba(255,255,255,.16); cursor: pointer; position: relative; }
+  #seek:hover { height: 10px; margin: 11px 0 11px; }
+  #seekFill { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #2fd4ff, #ff5d9e); pointer-events: none; }
+  #pBottom { display: flex; align-items: center; gap: 10px; }
+  .pbtn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(47,212,255,.55); background: rgba(47,212,255,.12);
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; transition: background .15s, transform .1s; }
+  .pbtn.big { width: 46px; height: 46px; background: rgba(47,212,255,.28); }
+  .pbtn:hover { background: rgba(47,212,255,.45); }
+  .pbtn:active { transform: scale(.92); }
+  .pbtn svg { width: 17px; height: 17px; fill: #fff; stroke: #fff; }
+  .pbtn.big svg { width: 20px; height: 20px; }
+  #vol { -webkit-appearance: none; appearance: none; flex: 1 1 0; min-width: 0; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); outline: none; cursor: pointer; }
+  #vol::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #2fd4ff; cursor: pointer; }
+  #volLabel { width: 42px; text-align: right; font-size: 13px; color: #cfd8ff; flex: none; }
+  #keys { margin-top: 10px; text-align: center; font-size: 11px; letter-spacing: 1px; color: rgba(159,184,255,.55); }
+  #trackBadge { position: fixed; right: 28px; bottom: 214px; padding: 8px 16px; border-radius: 8px; z-index: 11;
+    background: rgba(47,212,255,.18); border: 1px solid rgba(47,212,255,.6); font-size: 14px; letter-spacing: 2px; color: #fff;
+    opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; pointer-events: none; }
+  #trackBadge.show { opacity: 1; transform: translateY(0); }
+  #musicHint { position: fixed; right: 28px; bottom: 190px; font-size: 13px; letter-spacing: 2px; color: #ff8fb8; display: none; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+
+<svg id="sh1" class="shuriken" viewBox="-100 -100 200 200"><polygon fill="#fff" points="0,-100 28,-28 100,0 28,28 0,100 -28,28 -100,0 -28,-28"/><circle r="10" fill="#090a1e"/></svg>
+<svg id="sh2" class="shuriken" viewBox="-100 -100 200 200"><polygon fill="#fff" points="0,-100 28,-28 100,0 28,28 0,100 -28,28 -100,0 -28,-28"/><circle r="10" fill="#090a1e"/></svg>
+
+<div id="petals"></div>
+<div id="vignette"></div>
+
+<div id="center">
+  <div id="logoWrap"><img id="logo" src="logo.png" alt="Kendo"></div>
+  <h1>KENDO</h1>
+  <div id="sub">SERVEUR NRP - NINJA</div>
+
+  <div id="tipBox">
+    <div id="tipLabel">ASTUCE</div>
+    <div id="tipText"></div>
+  </div>
+
+  <div id="barWrap">
+    <div id="bar"><div id="fill"></div></div>
+    <div id="statusRow"><span id="status">CHARGEMENT...</span><span id="percent">0%</span></div>
+  </div>
+</div>
+
+
+<div id="musicHint">Clique pour lancer la musique</div>
+<div id="player">
+  <div id="pTop">
+    <div id="eq"><i></i><i></i><i></i><i></i></div>
+    <div id="trackInfo"><div id="trackLabel">MUSIQUE</div><div id="trackName">-</div></div>
+    <div id="time">0:00 / 0:00</div>
+  </div>
+  <div id="seek" title="Cliquer pour avancer / reculer"><div id="seekFill"></div></div>
+  <div id="pBottom">
+    <button class="pbtn" id="btnPrev" title="Precedente (fleche gauche)"><svg viewBox="0 0 16 16"><polygon points="14,2 6,8 14,14"/><rect x="2" y="2" width="3" height="12"/></svg></button>
+    <button class="pbtn big" id="btnPlay" title="Pause / Lecture (Espace)">
+      <svg id="icoPause" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>
+      <svg id="icoPlay" viewBox="0 0 16 16" style="display:none"><polygon points="3,2 14,8 3,14"/></svg>
+    </button>
+    <button class="pbtn" id="btnNext" title="Suivante (fleche droite)"><svg viewBox="0 0 16 16"><polygon points="2,2 10,8 2,14"/><rect x="11" y="2" width="3" height="12"/></svg></button>
+    <button class="pbtn" id="btnMute" title="Muet (M)">
+      <svg id="icoVol" viewBox="0 0 16 16"><polygon points="1,6 4.5,6 8,3 8,13 4.5,10 1,10" stroke-width="0.5"/><path d="M10.5 5.5 Q12.5 8 10.5 10.5 M12.3 3.8 Q15.5 8 12.3 12.2" fill="none" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg id="icoMute" viewBox="0 0 16 16" style="display:none"><polygon points="1,6 4.5,6 8,3 8,13 4.5,10 1,10" stroke-width="0.5"/><path d="M10.5 6 L15 10 M15 6 L10.5 10" fill="none" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+    <input id="vol" type="range" min="0" max="100" value="35" title="Volume">
+    <span id="volLabel">35%</span>
+  </div>
+  <div id="keys">&larr; pr&eacute;c&eacute;dente &middot; &rarr; suivante &middot; Espace pause &middot; M muet &middot; &uarr; &darr; volume</div>
+</div>
+<div id="footer">Bienvenue sur Kendo</div>
+
+<script>
+/* ============ CONFIGURATION : textes affiches ============ */
+var CONFIG = {
+  title:    "KENDO",
+  subtitle: "SERVEUR NRP - NINJA",
+  footer:   "Bienvenue sur Kendo"
+};
+document.querySelector("h1").textContent = CONFIG.title;
+document.getElementById("sub").textContent = CONFIG.subtitle;
+document.getElementById("footer").textContent = CONFIG.footer;
+document.title = CONFIG.title + " - Chargement";
+
+/* ============ ASTUCES : modifie / ajoute tes propres textes ici ============ */
+var TIPS = [
+  "Ouvre ton Journal Jutsu pour voir tous les jutsus que tu as appris.",
+  "Ton chakra est limite : surveille ta barre bleue avant d'enchainer les techniques.",
+  "La Zone d'Entrainement est faite pour tester tes jutsus sans risque.",
+  "Les Kekkei Genkai et les Clans ont leur propre onglet dans ton journal.",
+  "Place tes jutsus favoris dans ta barre de raccourcis pour les lancer plus vite.",
+  "Le Taijutsu et le Kenjutsu ne consomment pas de chakra : utile quand tu es a sec.",
+  "Reste dans ton role : le RP est ce qui fait vivre le serveur.",
+  "Un doute sur une regle ? Demande a un membre du staff, il est la pour t'aider.",
+  "Utilise la barre de recherche du journal pour retrouver un jutsu rapidement.",
+  "Entraine-toi regulierement : un bon ninja ne cesse jamais de progresser."
+];
+var TIP_DELAY = 6000; // temps entre deux astuces (ms)
+
+/* ============ Astuces qui tournent ============ */
+var tipEl = document.getElementById("tipText");
+var tipIndex = Math.floor(Math.random() * TIPS.length);
+function showTip() {
+  tipEl.classList.add("hide");
+  setTimeout(function () {
+    tipEl.textContent = TIPS[tipIndex];
+    tipEl.classList.remove("hide");
+    tipIndex = (tipIndex + 1) % TIPS.length;
+  }, 600);
+}
+tipEl.textContent = TIPS[tipIndex]; tipIndex = (tipIndex + 1) % TIPS.length;
+setInterval(showTip, TIP_DELAY);
+
+/* ============ Petales ============ */
+(function () {
+  var box = document.getElementById("petals");
+  for (var i = 0; i < 60; i++) {
+    var p = document.createElement("div");
+    p.className = "petal";
+    var s = 8 + Math.random() * 12;
+    p.style.width = s + "px"; p.style.height = (s * 1.4) + "px";
+    p.style.left = (Math.random() * 100) + "vw";
+    p.style.setProperty("--drift", (Math.random() * 420 - 210) + "px");
+    p.style.animationDuration = (6 + Math.random() * 7) + "s";
+    p.style.animationDelay = (-Math.random() * 13) + "s";
+    box.appendChild(p);
+  }
+})();
+
+/* ============ Progression (Garry's Mod) ============ */
+var total = 0, needed = -1, fakeMode = true, shown = 0, statusFloor = 0, fileProgress = 0;
+function setProgress(pct) {
+  pct = Math.max(0, Math.min(100, pct));
+  if (pct < shown) return;               /* la barre ne recule jamais */
+  shown = pct;
+  document.getElementById("fill").style.width = pct + "%";
+  document.getElementById("percent").textContent = Math.round(pct) + "%";
+}
+function recompute() { setProgress(Math.max(fileProgress, statusFloor)); }
+function refresh() {
+  if (total > 0 && needed >= 0) fileProgress = ((total - needed) / total) * 100;
+  recompute();
+}
+/* Fonctions appelees par Garry's Mod */
+function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode) { fakeMode = false; }
+function SetFilesTotal(t)    { fakeMode = false; total = t;  refresh(); }
+function SetFilesNeeded(n)   { fakeMode = false; needed = n; refresh(); }
+function SetStatusChanged(s) {
+  fakeMode = false;
+  document.getElementById("status").textContent = String(s).toUpperCase();
+  statusFloor = Math.min(90, statusFloor + 6);   /* chaque etape fait avancer un peu la barre */
+  recompute();
+}
+function DownloadingFile(f) { /* optionnel */ }
+
+/* Apercu dans un navigateur : fausse progression tant que GMod n'envoie rien */
+(function () {
+  var v = 0;
+  var t = setInterval(function () {
+    if (!fakeMode) { clearInterval(t); return; }
+    v = Math.min(v + Math.random() * 3, 97);
+    setProgress(v);
+  }, 400);
+})();
+
+/* ============ MUSIQUE : ajoute tes propres fichiers dans le dossier music/ puis ici ============ */
+var MUSIC = [
+  { title: "Shadow Strike",          file: "music/shadow_strike.mp3" },
+  { title: "Late-night Reflections", file: "music/late_night_reflections.mp3" },
+  { title: "The Path Home",          file: "music/the_path_home.mp3" },
+  { title: "The Path Home (II)",     file: "music/the_path_home_2.mp3" },
+  { title: "Kendo - Calme",          file: "music/kendo_calme.mp3" },
+  { title: "Kendo - Taiko",          file: "music/kendo_taiko.mp3" }
+];
+var DEFAULT_VOLUME = 0.35;   // 0 a 1
+
+(function () {
+  var audio = new Audio();
+  var idx = Math.floor(Math.random() * MUSIC.length);
+  var userPaused = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var player = $("player"), hint = $("musicHint"), vol = $("vol");
+
+  function store(k, val) { try { localStorage.setItem(k, String(val)); } catch (e) {} }
+  function load_(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  var v = parseFloat(load_("kendo_vol"));
+  if (isNaN(v)) v = DEFAULT_VOLUME;
+  audio.volume = v;
+  audio.muted = load_("kendo_muted") === "1";
+
+  function fmt(t) { if (!isFinite(t)) return "0:00"; var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
+
+  function refreshVol() {
+    var pct = audio.muted ? 0 : Math.round(audio.volume * 100);
+    vol.value = pct;
+    vol.style.background = "linear-gradient(90deg, #2fd4ff " + pct + "%, rgba(255,255,255,.2) " + pct + "%)";
+    $("volLabel").textContent = pct + "%";
+    var muted = audio.muted || audio.volume === 0;
+    $("icoVol").style.display  = muted ? "none" : "";
+    $("icoMute").style.display = muted ? "" : "none";
+  }
+  function setVolume(x) {
+    x = Math.max(0, Math.min(1, x));
+    audio.volume = x;
+    if (x > 0 && audio.muted) { audio.muted = false; store("kendo_muted", 0); }
+    store("kendo_vol", x);
+    refreshVol();
+  }
+  function toggleMute() {
+    if (audio.volume === 0) { setVolume(DEFAULT_VOLUME); return; }
+    audio.muted = !audio.muted; store("kendo_muted", audio.muted ? 1 : 0); refreshVol();
+  }
+
+  function ui(playing) {
+    player.className = playing ? "playing" : "";
+    $("icoPause").style.display = playing ? "" : "none";
+    $("icoPlay").style.display  = playing ? "none" : "";
+  }
+  function loadTrack(i) {
+    idx = (i + MUSIC.length) % MUSIC.length;
+    audio.src = MUSIC[idx].file;
+    $("trackName").textContent = MUSIC[idx].title;
+    $("seekFill").style.width = "0%"; $("time").textContent = "0:00 / 0:00";
+  }
+  function start() {
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () { hint.style.display = "block"; ui(false); });
+  }
+  function togglePlay() { if (audio.paused) { userPaused = false; start(); } else { userPaused = true; audio.pause(); } }
+  function next() { loadTrack(idx + 1); if (!userPaused) start(); }
+  function prev() { if (audio.currentTime > 3) { audio.currentTime = 0; } else { loadTrack(idx - 1); if (!userPaused) start(); } }
+  function prevTrack() { loadTrack(idx - 1); if (!userPaused) start(); }
+  /* petit badge visuel quand on change de piste au clavier */
+  var badge = document.createElement("div");
+  badge.id = "trackBadge";
+  document.body.appendChild(badge);
+  var badgeT;
+  function flash(txt) {
+    badge.textContent = txt + "  \u2022  " + MUSIC[idx].title;
+    badge.className = "show";
+    clearTimeout(badgeT);
+    badgeT = setTimeout(function () { badge.className = ""; }, 1800);
+  }
+
+  audio.addEventListener("play",  function () { ui(true); hint.style.display = "none"; });
+  audio.addEventListener("pause", function () { ui(false); });
+  audio.addEventListener("ended", function () { next(); });
+  var failed = 0;
+  audio.addEventListener("error", function () {
+    failed++;
+    if (failed >= MUSIC.length) { $("trackName").textContent = "Musique indisponible"; ui(false); return; }
+    next();
+  });
+  audio.addEventListener("timeupdate", function () {
+    var d = audio.duration;
+    if (isFinite(d) && d > 0) $("seekFill").style.width = (audio.currentTime / d * 100) + "%";
+    $("time").textContent = fmt(audio.currentTime) + " / " + fmt(d);
+  });
+
+  $("btnPlay").onclick = function (e) { e.stopPropagation(); togglePlay(); };
+  $("btnNext").onclick = function (e) { e.stopPropagation(); next(); };
+  $("btnPrev").onclick = function (e) { e.stopPropagation(); prev(); };
+  $("btnMute").onclick = function (e) { e.stopPropagation(); toggleMute(); };
+  vol.oninput = function () { setVolume(vol.value / 100); };
+  vol.onclick = function (e) { e.stopPropagation(); };
+  $("seek").onclick = function (e) {
+    e.stopPropagation();
+    var r = this.getBoundingClientRect();
+    if (isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
+  };
+
+  /* raccourcis clavier */
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === " " || k === "k" || k === "K") { e.preventDefault(); togglePlay(); }
+    else if (k === "m" || k === "M") toggleMute();
+    else if (k === "ArrowRight" || k === "n" || k === "N") { e.preventDefault(); next(); flash("SUIVANTE"); }
+    else if (k === "ArrowLeft"  || k === "p" || k === "P") { e.preventDefault(); prevTrack(); flash("PRÉCÉDENTE"); }
+    else if (k === "ArrowUp")   { e.preventDefault(); setVolume((audio.muted ? 0 : audio.volume) + 0.05); }
+    else if (k === "ArrowDown") { e.preventDefault(); setVolume((audio.muted ? 0 : audio.volume) - 0.05); }
+  });
+
+  /* si le navigateur bloque l'autoplay, le premier clic lance la musique */
+  document.addEventListener("click", function () { if (audio.paused && !userPaused) start(); });
+
+  refreshVol(); loadTrack(idx); start();
+})();
+</script>
+</body>
+</html>
