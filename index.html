@@ -91,6 +91,16 @@
     background: rgba(47,212,255,.18); border: 1px solid rgba(47,212,255,.6); font-size: 14px; letter-spacing: 2px; color: #fff;
     opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; pointer-events: none; }
   #trackBadge.show { opacity: 1; transform: translateY(0); }
+  body.settings #center, body.settings #footer, body.settings #petals, body.settings .shuriken, body.settings #vignette { display: none; }
+  body.settings #player { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: 560px; }
+  body.settings #trackBadge { right: 50%; bottom: auto; top: 16px; transform: translateX(50%); }
+  #trackList { margin-top: 14px; border-top: 1px solid rgba(47,212,255,.25); padding-top: 10px; }
+  .tlHead { font-size: 11px; letter-spacing: 4px; color: #ff5d9e; font-weight: 700; margin-bottom: 6px; }
+  .tl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; color: #dfe6ff; }
+  .tl:hover { background: rgba(47,212,255,.12); }
+  .tl .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #2fd4ff; flex: none; }
+  .tl.sel .dot { background: #2fd4ff; box-shadow: 0 0 8px #2fd4ff; }
+  .tl.playing span:last-child { color: #fff; font-weight: 600; }
   #musicHint { position: fixed; right: 28px; bottom: 190px; font-size: 13px; letter-spacing: 2px; color: #ff8fb8; display: none; z-index: 10; }
 </style>
 </head>
@@ -218,7 +228,11 @@ function refresh() {
   recompute();
 }
 /* Fonctions appelees par Garry's Mod */
-function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode) { fakeMode = false; }
+function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode, volume) {
+  fakeMode = false;
+  var gv = parseFloat(volume);
+  if (!isNaN(gv) && window.KendoApplyGameVolume) window.KendoApplyGameVolume(gv);
+}
 function SetFilesTotal(t)    { fakeMode = false; total = t;  refresh(); }
 function SetFilesNeeded(n)   { fakeMode = false; needed = n; refresh(); }
 function SetStatusChanged(s) {
@@ -252,7 +266,9 @@ var DEFAULT_VOLUME = 0.35;   // 0 a 1
 
 (function () {
   var audio = new Audio();
-  var idx = Math.floor(Math.random() * MUSIC.length);
+  var SETTINGS = /mode=settings/.test(location.search);
+  var pref = parseInt((function(){ try { return localStorage.getItem("kendo_track"); } catch (e) { return null; } })(), 10);
+  var idx = (!isNaN(pref) && pref >= 0 && pref < MUSIC.length) ? pref : Math.floor(Math.random() * MUSIC.length);
   var userPaused = false;
   var $ = function (id) { return document.getElementById(id); };
   var player = $("player"), hint = $("musicHint"), vol = $("vol");
@@ -261,7 +277,14 @@ var DEFAULT_VOLUME = 0.35;   // 0 a 1
   function load_(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
   var v = parseFloat(load_("kendo_vol"));
+  var hasStoredVol = !isNaN(v);
   if (isNaN(v)) v = DEFAULT_VOLUME;
+  /* volume du jeu (envoye par GMod) : utilise seulement si le joueur n'a rien regle */
+  window.KendoApplyGameVolume = function (gv) {
+    if (hasStoredVol) return;
+    audio.volume = Math.max(0, Math.min(1, DEFAULT_VOLUME * gv));
+    refreshVol();
+  };
   audio.volume = v;
   audio.muted = load_("kendo_muted") === "1";
 
@@ -359,6 +382,39 @@ var DEFAULT_VOLUME = 0.35;   // 0 a 1
 
   /* si le navigateur bloque l'autoplay, le premier clic lance la musique */
   document.addEventListener("click", function () { if (audio.paused && !userPaused) start(); });
+
+  /* ===== Mode reglages (ouvert depuis le jeu : !musique) ===== */
+  if (SETTINGS) {
+    document.body.classList.add("settings");
+    var list = document.createElement("div");
+    list.id = "trackList";
+    var head = document.createElement("div");
+    head.className = "tlHead"; head.textContent = "MUSIQUE DE CHARGEMENT PRÉFÉRÉE";
+    list.appendChild(head);
+    function renderList() {
+      var stored = parseInt(load_("kendo_track"), 10);
+      var items = list.querySelectorAll(".tl");
+      for (var j = 0; j < items.length; j++) items[j].remove();
+      var opts = [{ title: "Aléatoire (une musique au hasard à chaque chargement)", i: -1 }];
+      for (var k = 0; k < MUSIC.length; k++) opts.push({ title: MUSIC[k].title, i: k });
+      opts.forEach(function (o) {
+        var d = document.createElement("div");
+        var sel = (isNaN(stored) ? -1 : stored) === o.i;
+        d.className = "tl" + (sel ? " sel" : "") + (o.i === idx ? " playing" : "");
+        d.innerHTML = '<span class="dot"></span><span>' + o.title + '</span>';
+        d.onclick = function (e) {
+          e.stopPropagation();
+          store("kendo_track", o.i);
+          if (o.i >= 0) { loadTrack(o.i); userPaused = false; start(); }
+          renderList();
+        };
+        list.appendChild(d);
+      });
+    }
+    player.appendChild(list);
+    audio.addEventListener("play", renderList);
+    renderList();
+  }
 
   refreshVol(); loadTrack(idx); start();
 })();
